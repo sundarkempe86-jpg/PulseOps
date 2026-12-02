@@ -1,0 +1,47 @@
+services:
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: pulseops
+      POSTGRES_USER: pulseops
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulseops -d pulseops"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: jdbc:postgresql://database:5432/pulseops
+      DATABASE_USER: pulseops
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+      PULSEOPS_JWT_KEY: ${PULSEOPS_JWT_KEY:?Set PULSEOPS_JWT_KEY in .env}
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - >
+          exec 3<>/dev/tcp/127.0.0.1/8080;
+          printf 'GET /api/dashboard HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3;
+          read -r version status rest <&3;
+          test "$$status" = 401
+      interval: 5s
+      timeout: 3s
+      start_period: 20s
+      retries: 12
+  web:
+    build: ./frontend
+    ports:
+      - "${PULSEOPS_BIND_ADDRESS:-127.0.0.1}:${PULSEOPS_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+volumes:
+  database:

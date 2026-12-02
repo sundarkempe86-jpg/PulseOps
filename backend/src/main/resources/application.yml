@@ -1,0 +1,18 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/pulseops}
+    username: ${DATABASE_USER:pulseops}
+    password: ${DATABASE_PASSWORD}
+  mvc:
+    problemdetails:
+      enabled: true
+  threads:
+    virtual:
+      enabled: true
+server:
+  shutdown: graceful
+  error:
+    include-message: never
+pulseops:
+  jwt-key: ${PULSEOPS_JWT_KEY}
+  polling-delay: ${PULSEOPS_POLLING_DELAY:5000}
